@@ -1,6 +1,6 @@
 # WiFi Guard AI
 
-Universal-first Android Wi-Fi security helper. Initial MVP supports Android 8.0+ (API 26), including Huawei nova 9 SE / EMUI 13.
+Universal-first Android Wi-Fi security helper. Build pipeline refreshed for current Android SDK tooling. Initial MVP supports Android 8.0+ (API 26), including Huawei nova 9 SE / EMUI 13.
 
 ## Current MVP
 - Shows connected Wi-Fi SSID, BSSID, signal strength, link speed and default gateway (subject to Android permissions and Location settings).

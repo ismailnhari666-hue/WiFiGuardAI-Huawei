@@ -3,10 +3,13 @@ package com.wifiguardai
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import android.os.Bundle
+import android.os.Build
 import android.text.InputType
 import android.view.Gravity
 import android.widget.Button
@@ -21,6 +24,7 @@ class MainActivity : Activity() {
     private lateinit var report: TextView
     private lateinit var passwordInput: EditText
     private val permissionRequest = 701
+    private var scanReceiver: BroadcastReceiver? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +67,10 @@ class MainActivity : Activity() {
             text = "تحديث معلومات الشبكة"
             setOnClickListener { refreshNetworkInfo() }
         }
+        val nearby = Button(this).apply {
+            text = "البحث عن شبكات Wi‑Fi القريبة"
+            setOnClickListener { scanNearbyNetworks() }
+        }
         val router = Button(this).apply {
             text = "فتح صفحة الراوتر"
             setOnClickListener { openRouterPage() }
@@ -90,6 +98,7 @@ class MainActivity : Activity() {
         content.addView(subtitle)
         content.addView(report)
         content.addView(refresh)
+        content.addView(nearby)
         content.addView(router)
         content.addView(passwordTitle)
         content.addView(passwordInput)
@@ -126,6 +135,96 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             report.text = "تعذر قراءة معلومات Wi‑Fi. تأكد من تشغيل Wi‑Fi ومنح الصلاحية. التفاصيل: ${e.javaClass.simpleName}"
         }
+    }
+
+
+    private fun scanNearbyNetworks() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            report.text = "خاص صلاحية الموقع لمسح شبكات Wi-Fi حسب قيود أندرويد. وافق على الصلاحية ثم عاود البحث."
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), permissionRequest)
+            return
+        }
+        try {
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            if (!wm.isWifiEnabled) {
+                report.text = "فعّل Wi-Fi من الهاتف ثم اضغط على البحث من جديد."
+                return
+            }
+            scanReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    val success = intent?.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, false) ?: false
+                    try {
+                        showNearbyNetworks(wm.scanResults, if (success) "تم تحديث نتائج البحث." else "أندرويد استعمل نتائج محفوظة أو لم يحدّثها.")
+                    } catch (_: SecurityException) {
+                        report.text = "أندرويد منع قراءة نتائج المسح. تأكد من صلاحية الموقع وتشغيل Location."
+                    } finally {
+                        try { unregisterReceiver(this) } catch (_: Exception) {}
+                        if (scanReceiver === this) scanReceiver = null
+                    }
+                }
+            }
+            scanReceiver = receiver
+            val filter = IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            else {
+                @Suppress("DEPRECATION")
+                registerReceiver(receiver, filter)
+            }
+            if (!wm.startScan()) {
+                showNearbyNetworks(wm.scanResults, "أندرويد حدّ من تكرار المسح؛ هذه آخر نتائج محفوظة.")
+                try { unregisterReceiver(receiver) } catch (_: Exception) {}
+                scanReceiver = null
+            } else report.text = "كنقلبو على شبكات Wi-Fi القريبة… تسنى شوية."
+        } catch (e: SecurityException) {
+            report.text = "الصلاحيات غير كافية. فعّل Location واسمح للتطبيق بالوصول للموقع."
+        } catch (e: Exception) {
+            report.text = "وقع مشكل أثناء البحث عن الشبكات: " + e.javaClass.simpleName
+        }
+    }
+
+    private fun showNearbyNetworks(results: List<android.net.wifi.ScanResult>, status: String) {
+        if (results.isEmpty()) {
+            report.text = status + "\nما بان حتى شبكة. تأكد من تشغيل Location وWi-Fi، وعاود المحاولة لاحقاً."
+            return
+        }
+        val sorted = results.sortedByDescending { it.level }
+        val output = StringBuilder(status + "\nعدد الشبكات: " + sorted.size + "\n\n")
+        sorted.forEachIndexed { index, network ->
+            val name = network.SSID?.takeIf { it.isNotBlank() } ?: "شبكة مخفية"
+            val security = when {
+                network.capabilities.contains("WPA3") || network.capabilities.contains("SAE") -> "WPA3"
+                network.capabilities.contains("WPA2") -> "WPA2"
+                network.capabilities.contains("WPA") -> "WPA/WPA-PSK"
+                network.capabilities.contains("WEP") -> "WEP (قديم وضعيف)"
+                else -> "مفتوحة أو غير معلنة"
+            }
+            val band = when {
+                network.frequency in 2400..2500 -> "2.4 GHz"
+                network.frequency in 4900..5900 -> "5 GHz"
+                network.frequency in 5925..7125 -> "6 GHz"
+                else -> "غير معروف"
+            }
+            val quality = when {
+                network.level >= -55 -> "قوية جداً"
+                network.level >= -67 -> "جيدة"
+                network.level >= -75 -> "متوسطة"
+                else -> "ضعيفة"
+            }
+            output.append((index + 1).toString() + ". " + name + "\n")
+            output.append("   الإشارة: " + network.level + " dBm (" + quality + ")\n")
+            output.append("   الحماية: " + security + "\n")
+            output.append("   التردد: " + band + " — " + network.frequency + " MHz\n")
+            output.append("   BSSID: " + (network.BSSID ?: "غير متاح") + "\n\n")
+        }
+        output.append("ملاحظة: المسح كيعرض الشبكات اللي كيبثّها الراوتر فقط. ما كيتصلش بها وما كيجرب حتى كلمة سر. أندرويد يقدر يقيّد عدد مرات المسح.")
+        report.text = output.toString()
+    }
+
+    override fun onDestroy() {
+        scanReceiver?.let { try { unregisterReceiver(it) } catch (_: Exception) {} }
+        scanReceiver = null
+        super.onDestroy()
     }
 
     private fun intToIp(value: Int): String = try {

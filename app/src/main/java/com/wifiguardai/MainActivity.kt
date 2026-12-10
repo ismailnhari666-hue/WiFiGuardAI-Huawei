@@ -78,11 +78,11 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         val check = Button(this).apply {
-            text = "فحص القوة"
+            text = "فحص القوة وقاعدة الكلمات الضعيفة"
             setOnClickListener { checkPasswordStrength() }
         }
         val privacy = TextView(this).apply {
-            text = "الخصوصية: فحص كلمة السر يتم داخل الهاتف فقط. التطبيق لا يرسلها إلى الإنترنت ولا يحاول تخمين كلمات سر الراوتر."
+            text = "الخصوصية: الفحص يتم داخل الهاتف فقط باستعمال قاموس محلي لكلمات السر الضعيفة. لا يتم إرسال كلمة السر أو تجربتها على الراوتر."
             textSize = 13f
             setPadding(4, 14, 4, 10)
         }
@@ -153,32 +153,58 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun loadWeakPasswords(): Set<String> = try {
+        assets.open("weak_wifi_passwords.txt").bufferedReader().useLines { lines ->
+            lines.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+        }
+    } catch (_: Exception) {
+        emptySet()
+    }
+
     private fun checkPasswordStrength() {
         val value = passwordInput.text?.toString().orEmpty()
         if (value.isEmpty()) {
             Toast.makeText(this, "دخل كلمة السر باش نفحصوها.", Toast.LENGTH_SHORT).show()
             return
         }
+
+        val normalized = value.trim().lowercase()
+        val weakList = loadWeakPasswords()
+        val dictionaryMatch = normalized in weakList
+        val repeated = value.length >= 6 && value.all { it == value.first() }
+        val simpleSequence = listOf("123456", "abcdef", "qwerty", "azerty", "987654")
+            .any { normalized.contains(it) }
+        val containsCommonWord = listOf("password", "admin", "qwerty", "welcome", "123456")
+            .any { normalized.contains(it) }
+
         var score = 0
         if (value.length >= 12) score++
         if (value.length >= 16) score++
         if (value.any { it.isLowerCase() } && value.any { it.isUpperCase() }) score++
         if (value.any { it.isDigit() }) score++
         if (value.any { !it.isLetterOrDigit() }) score++
+
+        val weak = dictionaryMatch || repeated || simpleSequence || containsCommonWord
         val level = when {
+            weak -> "ضعيفة جداً — تشبه كلمة سر شائعة أو سهلة التخمين"
             score <= 1 -> "ضعيفة"
             score <= 3 -> "متوسطة"
             else -> "قوية"
         }
+
         val advice = buildList {
+            if (dictionaryMatch) add("وجدناها في القاموس المحلي للكلمات الضعيفة.")
+            if (repeated) add("تجنب تكرار نفس الحرف أو الرقم.")
+            if (simpleSequence || containsCommonWord) add("تجنب التسلسلات والكلمات المعروفة مثل password وadmin.")
             if (value.length < 12) add("استعمل 12 حرفاً على الأقل.")
             if (!value.any { it.isUpperCase() } || !value.any { it.isLowerCase() }) add("خلط بين الحروف الكبيرة والصغيرة.")
             if (!value.any { it.isDigit() }) add("أضف أرقاماً.")
             if (!value.any { !it.isLetterOrDigit() }) add("أضف رموزاً خاصة.")
-            if (value.lowercase() in listOf("password123", "123456789012", "qwerty123456")) add("تجنب كلمات السر الشائعة.")
+            if (!weak && score >= 4) add("النتيجة جيدة، لكن لا يوجد فحص يضمن أن كلمة السر لم تتسرب سابقاً.")
         }
-        Toast.makeText(this, "قوة كلمة السر: $level", Toast.LENGTH_LONG).show()
-        report.text = "نتيجة فحص كلمة السر: $level\nالنقاط: $score/5\n" + if (advice.isEmpty()) "مزيان! حافظ عليها سرية." else advice.joinToString("\n")
+
+        Toast.makeText(this, "نتيجة الفحص: $level", Toast.LENGTH_LONG).show()
+        report.text = "نتيجة فحص كلمة السر: $level\nنقاط التنوع: $score/5\nعدد الكلمات الضعيفة في القاموس المحلي: ${weakList.size}\n" + advice.joinToString("\n")
         passwordInput.text?.clear()
     }
 

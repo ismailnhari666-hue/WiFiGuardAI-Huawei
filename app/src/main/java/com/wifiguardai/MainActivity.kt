@@ -72,6 +72,22 @@ class MainActivity : Activity() {
             text = "البحث عن شبكات Wi‑Fi القريبة"
             setOnClickListener { scanNearbyNetworks() }
         }
+        val share = Button(this).apply {
+            text = "مشاركة تقرير الفحص"
+            setOnClickListener {
+                val textToShare = report.text?.toString().orEmpty()
+                if (textToShare.isBlank()) {
+                    Toast.makeText(this@MainActivity, "حدّث معلومات الشبكة أو ابحث عن الشبكات أولاً.", Toast.LENGTH_SHORT).show()
+                } else {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "تقرير WiFi Guard AI")
+                        putExtra(Intent.EXTRA_TEXT, textToShare)
+                    }
+                    startActivity(Intent.createChooser(send, "مشاركة التقرير"))
+                }
+            }
+        }
         val router = Button(this).apply {
             text = "فتح صفحة الراوتر"
             setOnClickListener { openRouterPage() }
@@ -104,6 +120,7 @@ class MainActivity : Activity() {
         content.addView(report)
         content.addView(refresh)
         content.addView(nearby)
+        content.addView(share)
         content.addView(router)
         content.addView(savedWifi)
         content.addView(passwordTitle)
@@ -221,10 +238,23 @@ class MainActivity : Activity() {
             output.append("   الإشارة: " + network.level + " dBm (" + quality + ")\n")
             output.append("   الحماية: " + security + "\n")
             output.append("   التردد: " + band + " — " + network.frequency + " MHz\n")
+            output.append("   القناة: " + wifiChannel(network.frequency) + "\n")
             output.append("   BSSID: " + (network.BSSID ?: "غير متاح") + "\n\n")
         }
         output.append("ملاحظة: المسح كيعرض الشبكات اللي كيبثّها الراوتر فقط. ما كيتصلش بها وما كيجرب حتى كلمة سر. أندرويد يقدر يقيّد عدد مرات المسح.")
         report.text = output.toString()
+    }
+
+    private fun wifiChannel(frequency: Int): String {
+        val channel = when {
+            frequency == 2484 -> 14
+            frequency in 2412..2472 && (frequency - 2407) % 5 == 0 -> (frequency - 2407) / 5
+            frequency in 5000..5895 && (frequency - 5000) % 5 == 0 -> (frequency - 5000) / 5
+            frequency == 5935 -> 2
+            frequency in 5955..7115 && (frequency - 5950) % 5 == 0 -> (frequency - 5950) / 5
+            else -> return "غير معروفة"
+        }
+        return channel.toString()
     }
 
     override fun onDestroy() {

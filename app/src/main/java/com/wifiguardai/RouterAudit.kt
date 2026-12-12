@@ -37,22 +37,22 @@ object RouterAudit {
         }
 
         val result = StringBuilder()
-        result.append("تقرير التدقيق الأمني المحلي\\n")
-        result.append("الهدف: الراوتر المتصل به فقط ($host)\\n")
-        result.append("نوع الفحص: اتصالات TCP محدودة وغير تخريبية\\n")
-        result.append("المنافذ المفحوصة: ${checks.joinToString(", ") { it.port.toString() }}\\n\\n")
+        result.append("تقرير التدقيق الأمني المحلي\n")
+        result.append("الهدف: الراوتر المتصل به فقط ($host)\n")
+        result.append("نوع الفحص: اتصالات TCP محدودة وغير تخريبية\n")
+        result.append("المنافذ المفحوصة: ${checks.joinToString(", ") { it.port.toString() }}\n\n")
 
         if (open.isEmpty()) {
-            result.append("ما تفتح حتى منفذ من اللائحة المفحوصة من داخل الشبكة. هاد النتيجة ما كتضمنش أن الراوتر خالٍ من الثغرات.\\n")
+            result.append("ما تفتح حتى منفذ من اللائحة المفحوصة من داخل الشبكة. هاد النتيجة ما كتضمنش أن الراوتر خالٍ من الثغرات.\n")
         } else {
-            result.append("المنافذ اللي تجاوبات: ${open.size}\\n")
+            result.append("المنافذ اللي تجاوبات: ${open.size}\n")
             open.forEach { item ->
-                result.append("• ${item.port} / ${item.name} — مستوى الانتباه: ${item.risk}\\n")
-                result.append("  ${item.note}\\n")
+                result.append("• ${item.port} / ${item.name} — مستوى الانتباه: ${item.risk}\n")
+                result.append("  ${item.note}\n")
             }
         }
-        result.append("\\nالمنافذ اللي ما تجاوباتش: ${closed.joinToString(", ")}\\n")
-        result.append("\\nمهم: المنفذ المفتوح ماشي ثغرة مؤكدة؛ خاص مراجعة إعدادات الراوتر وتحديث Firmware. هاد الفحص ما كيختبرش WPS أو كلمات السر أو ثغرات Firmware، وما كيدير حتى محاولة دخول.")
+        result.append("\nالمنافذ اللي ما تجاوباتش: ${closed.joinToString(", ")}\n")
+        result.append("\nمهم: المنفذ المفتوح ماشي ثغرة مؤكدة؛ خاص مراجعة إعدادات الراوتر وتحديث Firmware. هاد الفحص ما كيختبرش WPS أو كلمات السر أو ثغرات Firmware، وما كيدير حتى محاولة دخول.")
         return result.toString()
     }
 }

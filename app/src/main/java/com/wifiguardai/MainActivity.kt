@@ -212,7 +212,21 @@ class MainActivity : Activity() {
             return
         }
         val sorted = results.sortedByDescending { it.level }
-        val output = StringBuilder(status + "\nعدد الشبكات: " + sorted.size + "\n\n")
+        val openCount = sorted.count { !it.capabilities.contains("WPA") && !it.capabilities.contains("WEP") }
+        val wepCount = sorted.count { it.capabilities.contains("WEP") }
+        val wpa2Count = sorted.count { it.capabilities.contains("WPA2") }
+        val wpa3Count = sorted.count { it.capabilities.contains("WPA3") || it.capabilities.contains("SAE") }
+        val otherProtectedCount = sorted.count {
+            it.capabilities.contains("WPA") && !it.capabilities.contains("WPA2") &&
+                !it.capabilities.contains("WPA3") && !it.capabilities.contains("SAE")
+        }
+        val output = StringBuilder(status + "\nعدد الشبكات: " + sorted.size +
+            "\n\nملخص الحماية المكتشفة:" +
+            "\n• مفتوحة أو غير معلنة: " + openCount +
+            "\n• WEP قديم وضعيف: " + wepCount +
+            "\n• WPA2: " + wpa2Count +
+            "\n• WPA3: " + wpa3Count +
+            "\n• WPA/WPA-PSK: " + otherProtectedCount + "\n\nتفاصيل الشبكات:\n\n")
         sorted.forEachIndexed { index, network ->
             val name = network.SSID?.takeIf { it.isNotBlank() } ?: "شبكة مخفية"
             val security = when {

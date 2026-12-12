@@ -76,7 +76,15 @@ class MainActivity : Activity() {
             text = "فتح صفحة الراوتر"
             setOnClickListener { openRouterPage() }
         }
-        val audit = Button(this).apply {\n            text = "تدقيق أمني للراوتر ديالي"\n            setOnClickListener { runRouterAudit() }\n        }\n        val savedWifi = Button(this).apply {
+        val audit = Button(this).apply {
+            text = "تدقيق أمني للراوتر ديالي"
+            setOnClickListener { runRouterAudit() }
+        }
+        val guide = Button(this).apply {
+            text = "دليل تأمين الراوتر"
+            setOnClickListener { showSecurityGuide() }
+        }
+        val savedWifi = Button(this).apply {
             text = "استرجاع كلمة سر شبكة محفوظة"
             setOnClickListener { showSavedWifiHelp() }
         }
@@ -105,6 +113,8 @@ class MainActivity : Activity() {
         content.addView(refresh)
         content.addView(nearby)
         content.addView(router)
+        content.addView(audit)
+        content.addView(guide)
         content.addView(savedWifi)
         content.addView(passwordTitle)
         content.addView(passwordInput)
@@ -225,6 +235,23 @@ class MainActivity : Activity() {
         }
         output.append("ملاحظة: المسح كيعرض الشبكات اللي كيبثّها الراوتر فقط. ما كيتصلش بها وما كيجرب حتى كلمة سر. أندرويد يقدر يقيّد عدد مرات المسح.")
         report.text = output.toString()
+    }
+
+    private fun showSecurityGuide() {
+        AlertDialog.Builder(this)
+            .setTitle("دليل تأمين شبكة Wi‑Fi")
+            .setMessage(
+                "1) استعمل WPA3-Personal إذا كان الراوتر والأجهزة كيدعموه، وإلا WPA2-AES. تجنب WEP وWPA القديم.\\n\\n" +
+                "2) عطّل WPS، خصوصاً PIN، إذا ما محتاجوش.\\n\\n" +
+                "3) بدّل كلمة سر Wi‑Fi وكلمة مرور إدارة الراوتر بكلمتين مختلفتين وطويلتين وفريدتين.\\n\\n" +
+                "4) حدّث Firmware من الموقع أو التطبيق الرسمي للشركة المصنعة.\\n\\n" +
+                "5) عطّل الإدارة عن بُعد من الإنترنت، وعطّل Telnet وFTP إذا ما محتاجهمش.\\n\\n" +
+                "6) راجع الأجهزة المتصلة من صفحة الراوتر، وبدّل كلمة السر إذا لقيتي جهازاً مجهولاً.\\n\\n" +
+                "7) استعمل شبكة Guest للضيوف وأجهزة IoT، مع عزلها عن أجهزتك الرئيسية إذا توفر الخيار.\\n\\n" +
+                "ملاحظة: أسماء الإعدادات كتختلف حسب الشركة والموديل. التطبيق ما كيبدل حتى إعداد بوحدو."
+            )
+            .setPositiveButton("فهمت", null)
+            .show()
     }
 
     private fun runRouterAudit() {

@@ -2,6 +2,7 @@ package com.wifiguardai
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
@@ -75,6 +76,10 @@ class MainActivity : Activity() {
             text = "فتح صفحة الراوتر"
             setOnClickListener { openRouterPage() }
         }
+        val savedWifi = Button(this).apply {
+            text = "استرجاع كلمة سر شبكة محفوظة"
+            setOnClickListener { showSavedWifiHelp() }
+        }
         val passwordTitle = TextView(this).apply {
             text = "فحص قوة كلمة سر Wi‑Fi"
             textSize = 19f
@@ -100,6 +105,7 @@ class MainActivity : Activity() {
         content.addView(refresh)
         content.addView(nearby)
         content.addView(router)
+        content.addView(savedWifi)
         content.addView(passwordTitle)
         content.addView(passwordInput)
         content.addView(check)
@@ -235,6 +241,27 @@ class MainActivity : Activity() {
             (value shr 24 and 0xff).toByte()
         )).hostAddress ?: "غير متاح"
     } catch (_: Exception) { "غير متاح" }
+
+    private fun showSavedWifiHelp() {
+        AlertDialog.Builder(this)
+            .setTitle("كلمة سر شبكة محفوظة")
+            .setMessage(
+                "أندرويد وواجهة EMUI ما كيسمحوش للتطبيقات العادية تقرا كلمات سر جميع الشبكات المحفوظة تلقائياً. " +
+                "تقدر تشوف أو تشارك كلمة سر شبكة محفوظة من إعدادات الهاتف بعد التحقق من هويتك.\n\n" +
+                "الخطوات: افتح Wi‑Fi، اختار الشبكة اللي متصل بها، اضغط على مشاركة أو QR Code، " +
+                "ومن بعد أكد بالبصمة أو PIN. إذا ظهر QR، يمكن للهاتف الآخر يمسحو للاتصال.\n\n" +
+                "هاد الميزة للشبكات اللي عندك الحق تستعملها فقط؛ التطبيق ما كيستخرجش كلمات سر الشبكات القريبة."
+            )
+            .setNegativeButton("إغلاق", null)
+            .setPositiveButton("فتح إعدادات Wi‑Fi") { _, _ ->
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
+                } catch (_: Exception) {
+                    Toast.makeText(this, "ما قدرناش نفتحو إعدادات Wi‑Fi.", Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
+    }
 
     private fun openRouterPage() {
         val gateway = try {

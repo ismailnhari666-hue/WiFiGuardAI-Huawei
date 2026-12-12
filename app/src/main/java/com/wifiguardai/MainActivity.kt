@@ -76,7 +76,7 @@ class MainActivity : Activity() {
             text = "فتح صفحة الراوتر"
             setOnClickListener { openRouterPage() }
         }
-        val savedWifi = Button(this).apply {
+        val audit = Button(this).apply {\n            text = "تدقيق أمني للراوتر ديالي"\n            setOnClickListener { runRouterAudit() }\n        }\n        val savedWifi = Button(this).apply {
             text = "استرجاع كلمة سر شبكة محفوظة"
             setOnClickListener { showSavedWifiHelp() }
         }
@@ -225,6 +225,27 @@ class MainActivity : Activity() {
         }
         output.append("ملاحظة: المسح كيعرض الشبكات اللي كيبثّها الراوتر فقط. ما كيتصلش بها وما كيجرب حتى كلمة سر. أندرويد يقدر يقيّد عدد مرات المسح.")
         report.text = output.toString()
+    }
+
+    private fun runRouterAudit() {
+        val gateway = try {
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            @Suppress("DEPRECATION")
+            intToIp(wm.dhcpInfo.gateway)
+        } catch (_: Exception) { "" }
+
+        if (gateway.isBlank() || gateway == "0.0.0.0") {
+            report.text = "ما قدرناش نحددو عنوان الراوتر. اتصل بشبكة Wi‑Fi ديالك ثم حدّث المعلومات."
+            return
+        }
+
+        report.text = "بداية التدقيق المحلي للراوتر $gateway…\\nالفحص محدود للراوتر المتصل به فقط، وما غاديش نمسحو باقي الأجهزة."
+        Thread {
+            val findings = RouterAudit.scan(gateway)
+            runOnUiThread {
+                report.text = findings
+            }
+        }.start()
     }
 
     override fun onDestroy() {
